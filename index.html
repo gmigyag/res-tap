@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0f172a" />
+<title>呼吸数タップ測定</title>
+<style>
+  :root{
+    --bg:#0b1220;
+    --panel:#111827;
+    --panel2:#172033;
+    --text:#f8fafc;
+    --muted:#a9b4c7;
+    --line:#29354d;
+    --ok:#38bdf8;
+    --warn:#f59e0b;
+    --danger:#ef4444;
+    --green:#22c55e;
+    --shadow:0 14px 40px rgba(0,0,0,.28);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans JP",sans-serif;
+    background:linear-gradient(180deg,#08101d 0%,#0b1220 100%);
+    color:var(--text);
+    min-height:100vh;
+  }
+  .app{max-width:720px;margin:0 auto;padding:18px 16px 34px}
+  h1{font-size:24px;margin:6px 0 2px}
+  .sub{color:var(--muted);font-size:14px;margin-bottom:16px;line-height:1.5}
+  .card{
+    background:rgba(17,24,39,.95);
+    border:1px solid var(--line);
+    border-radius:20px;
+    padding:16px;
+    box-shadow:var(--shadow);
+    margin-bottom:14px;
+  }
+  .modeRow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+  button{font:inherit}
+  .modeBtn,.smallBtn{
+    border:1px solid var(--line); color:var(--text); background:var(--panel2);
+    border-radius:14px;padding:12px 10px;font-weight:700;cursor:pointer;
+  }
+  .modeBtn.active{outline:2px solid var(--ok);background:#10243c}
+  .status{font-size:13px;color:var(--muted);text-align:center;min-height:20px}
+  .rrWrap{text-align:center;padding:12px 0 4px}
+  .rr{font-size:88px;line-height:.95;font-weight:850;letter-spacing:-3px}
+  .unit{font-size:20px;color:var(--muted);margin-top:8px}
+  .badge{
+    display:inline-block;margin-top:12px;border-radius:999px;padding:8px 13px;
+    font-weight:800;font-size:14px;background:#1e293b;color:#dbeafe;
+  }
+  .badge.score0{background:rgba(34,197,94,.18);color:#86efac}
+  .badge.score1{background:rgba(245,158,11,.17);color:#fcd34d}
+  .badge.score2{background:rgba(245,158,11,.26);color:#fde68a}
+  .badge.score3{background:rgba(239,68,68,.2);color:#fca5a5}
+  .tapBtn{
+    width:100%;aspect-ratio:1.45/1;max-height:330px;min-height:230px;
+    border-radius:28px;border:1px solid #355077;
+    background:radial-gradient(circle at 50% 35%,#1b4b73 0%,#143252 45%,#10243b 100%);
+    color:white;font-size:34px;font-weight:850;letter-spacing:.03em;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.04), 0 12px 32px rgba(0,0,0,.25);
+    cursor:pointer; user-select:none;
+  }
+  .tapBtn:active{transform:scale(.985)}
+  .hint{text-align:center;color:var(--muted);font-size:13px;margin:10px 0 2px}
+  .controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .primary{background:#123a5b;border-color:#2d5a7f}
+  .danger{background:#3a1820;border-color:#6a2b38}
+  .meter{
+    height:12px;border-radius:999px;background:#202b3d;overflow:hidden;margin-top:12px
+  }
+  .meter > div{height:100%;width:0;background:#60a5fa;transition:width .15s linear}
+  .timeBig{text-align:center;font-size:28px;font-weight:800;margin-top:4px}
+  .note{
+    border-left:4px solid var(--ok);padding:10px 12px;background:#0f1d2e;
+    border-radius:10px;color:#dbeafe;font-size:14px;line-height:1.5;margin-top:12px
+  }
+  .alert{border-left-color:var(--danger);background:#2a151b;color:#fecaca}
+  .sectionTitle{font-size:16px;font-weight:800;margin:0 0 10px}
+  .history{display:flex;flex-direction:column;gap:8px}
+  .historyItem{
+    display:flex;justify-content:space-between;align-items:center;gap:10px;
+    padding:10px 12px;background:#0d1727;border:1px solid #26334a;border-radius:12px
+  }
+  .historyItem small{color:var(--muted)}
+  details{margin-top:8px}
+  summary{cursor:pointer;color:#cbd5e1;font-weight:700}
+  .settings{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  label{font-size:13px;color:var(--muted)}
+  input{
+    width:100%;margin-top:5px;border:1px solid var(--line);border-radius:10px;
+    padding:10px;background:#0b1422;color:var(--text);font-size:16px
+  }
+  .footer{color:#7f8da5;font-size:12px;line-height:1.6;text-align:center;margin-top:12px}
+  @media (max-width:430px){
+    .rr{font-size:76px}
+    .tapBtn{min-height:210px;font-size:31px}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>呼吸数タップ測定</h1>
+  <div class="sub">胸郭が上がるたびにタップ。スクリーニング用の簡易測定と、30秒確認測定を切り替えられます。</div>
+
+  <div class="card">
+    <div class="modeRow">
+      <button id="quickMode" class="modeBtn active">簡易タップ</button>
+      <button id="confirmMode" class="modeBtn">30秒測定</button>
+    </div>
+
+    <div class="status" id="status">3回以上タップすると推定値を表示します</div>
+
+    <div class="rrWrap">
+      <div id="rr" class="rr">--</div>
+      <div class="unit">回 / 分</div>
+      <div id="badge" class="badge">未測定</div>
+    </div>
+
+    <div id="timerArea" style="display:none">
+      <div id="timeBig" class="timeBig">30.0 秒</div>
+      <div class="meter"><div id="meterFill"></div></div>
+    </div>
+
+    <button id="tapBtn" class="tapBtn">呼吸に合わせて<br>タップ</button>
+    <div class="hint" id="tapHint">吸気開始または胸郭挙上の同じタイミングでタップしてください</div>
+
+    <div id="clinicalNote" class="note" style="display:none"></div>
+
+    <div class="controls">
+      <button id="saveBtn" class="smallBtn primary">結果を記録</button>
+      <button id="resetBtn" class="smallBtn danger">リセット</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="sectionTitle">測定履歴（この端末内）</div>
+    <div id="history" class="history"><div class="status">まだ記録はありません</div></div>
+    <div class="controls">
+      <button id="copyBtn" class="smallBtn">履歴をコピー</button>
+      <button id="clearBtn" class="smallBtn">履歴を消去</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>設定</summary>
+      <div class="settings">
+        <label>RRS低値警告 ≤
+          <input id="lowAlert" type="number" min="1" max="30" value="8">
+        </label>
+        <label>RRS高値警告 ≥
+          <input id="highAlert" type="number" min="10" max="60" value="25">
+        </label>
+      </div>
+      <div class="note">NEWS2の呼吸数区分は、≤8：3点、9–11：1点、12–20：0点、21–24：2点、≥25：3点として表示します。院内RRS起動基準は施設のルールに合わせて設定してください。</div>
+    </details>
+  </div>
+
+  <div class="footer">
+    本ツールは呼吸数の計測補助です。患者の状態評価やRRS起動判断を代替しません。<br>
+    不規則呼吸、境界値、臨床的悪化が疑われる場合は、十分な観察時間で再評価してください。
+  </div>
+</div>
+
+<script>
+(() => {
+  const rrEl = document.getElementById('rr');
+  const badge = document.getElementById('badge');
+  const status = document.getElementById('status');
+  const tapBtn = document.getElementById('tapBtn');
+  const quickModeBtn = document.getElementById('quickMode');
+  const confirmModeBtn = document.getElementById('confirmMode');
+  const timerArea = document.getElementById('timerArea');
+  const timeBig = document.getElementById('timeBig');
+  const meterFill = document.getElementById('meterFill');
+  const clinicalNote = document.getElementById('clinicalNote');
+  const lowAlert = document.getElementById('lowAlert');
+  const highAlert = document.getElementById('highAlert');
+
+  let mode = 'quick';
+  let taps = [];
+  let currentRR = null;
+  let timerId = null;
+  let confirmStart = null;
+  let confirmCount = 0;
+  let confirmFinished = false;
+
+  function haptic() {
+    if (navigator.vibrate) navigator.vibrate(20);
+  }
+
+  function newsScore(rr) {
+    if (rr <= 8 || rr >= 25) return 3;
+    if (rr >= 21 && rr <= 24) return 2;
+    if (rr >= 9 && rr <= 11) return 1;
+    if (rr >= 12 && rr <= 20) return 0;
+    return null;
+  }
+
+  function setDisplay(rr, source='') {
+    currentRR = rr == null ? null : Math.round(rr);
+    if (currentRR == null) {
+      rrEl.textContent = '--';
+      badge.textContent = '未測定';
+      badge.className = 'badge';
+      clinicalNote.style.display = 'none';
+      return;
+    }
+
+    rrEl.textContent = currentRR;
+    const score = newsScore(currentRR);
+    badge.textContent = `NEWS2 呼吸数スコア ${score}`;
+    badge.className = `badge score${score}`;
+
+    const low = Number(lowAlert.value);
+    const high = Number(highAlert.value);
+    const alertHit = currentRR <= low || currentRR >= high;
+
+    if (alertHit) {
+      clinicalNote.style.display = 'block';
+      clinicalNote.className = 'note alert';
+      clinicalNote.innerHTML = `⚠️ 設定したRRS警告域（≤${low} または ≥${high}/分）です。<br>${mode === 'quick' ? '30秒測定で確認し、患者全体を再評価してください。' : '院内基準に従ってRRS起動を検討してください。'}`;
+    } else if (mode === 'quick' && (currentRR <= 11 || currentRR >= 21)) {
+      clinicalNote.style.display = 'block';
+      clinicalNote.className = 'note';
+      clinicalNote.textContent = 'NEWS2で呼吸数スコアが加点される範囲です。必要に応じて30秒測定で確認してください。';
+    } else {
+      clinicalNote.style.display = 'none';
+    }
+  }
+
+  // 簡易モード：直近最大6呼吸間隔の中央値からRRを推定。
+  // 極端な1回のタップずれの影響を受けにくくするため平均ではなく中央値を採用。
+  function quickTap() {
+    const now = performance.now();
+    if (taps.length && now - taps[taps.length - 1] < 350) return; // accidental double tap guard
+    taps.push(now);
+    if (taps.length > 7) taps.shift();
+
+    if (taps.length < 3) {
+      status.textContent = `${taps.length}回タップ：あと${3 - taps.length}回`;
+      return;
+    }
+
+    const intervals = [];
+    for (let i = 1; i < taps.length; i++) intervals.push(taps[i] - taps[i-1]);
+    const valid = intervals.filter(x => x >= 650 && x <= 15000);
+    if (valid.length < 2) {
+      status.textContent = 'タップ間隔を確認しています';
+      return;
+    }
+    const sorted = [...valid].sort((a,b)=>a-b);
+    const mid = Math.floor(sorted.length/2);
+    const median = sorted.length % 2 ? sorted[mid] : (sorted[mid-1] + sorted[mid]) / 2;
+    const rr = 60000 / median;
+    setDisplay(rr, 'quick');
+    status.textContent = `直近${valid.length + 1}呼吸から推定`;
+  }
+
+  function startConfirmIfNeeded() {
+    if (confirmStart !== null || confirmFinished) return;
+    confirmStart = performance.now();
+    confirmCount = 0;
+    status.textContent = '30秒間、呼吸ごとにタップしてください';
+    timerId = setInterval(updateConfirmTimer, 50);
+  }
+
+  function confirmTap() {
+    if (confirmFinished) return;
+    startConfirmIfNeeded();
+    confirmCount++;
+    status.textContent = `30秒測定中：${confirmCount}回`;
+  }
+
+  function updateConfirmTimer() {
+    if (confirmStart === null) return;
+    const elapsed = performance.now() - confirmStart;
+    const remain = Math.max(0, 30000 - elapsed);
+    timeBig.textContent = `${(remain/1000).toFixed(1)} 秒`;
+    meterFill.style.width = `${Math.min(100, elapsed/30000*100)}%`;
+
+    if (elapsed >= 30000) {
+      clearInterval(timerId);
+      timerId = null;
+      confirmFinished = true;
+      const rr = confirmCount * 2;
+      setDisplay(rr, 'confirm');
+      status.textContent = `30秒測定完了：${confirmCount}呼吸`;
+      tapBtn.innerHTML = '測定完了';
+    }
+  }
+
+  function resetMeasurement() {
+    taps = [];
+    currentRR = null;
+    clearInterval(timerId);
+    timerId = null;
+    confirmStart = null;
+    confirmCount = 0;
+    confirmFinished = false;
+    setDisplay(null);
+    meterFill.style.width = '0%';
+    timeBig.textContent = '30.0 秒';
+    tapBtn.innerHTML = '呼吸に合わせて<br>タップ';
+    status.textContent = mode === 'quick'
+      ? '3回以上タップすると推定値を表示します'
+      : '最初のタップで30秒タイマーが開始します';
+  }
+
+  function switchMode(newMode) {
+    mode = newMode;
+    quickModeBtn.classList.toggle('active', mode==='quick');
+    confirmModeBtn.classList.toggle('active', mode==='confirm');
+    timerArea.style.display = mode==='confirm' ? 'block' : 'none';
+    resetMeasurement();
+  }
+
+  tapBtn.addEventListener('click', () => {
+    haptic();
+    if (mode === 'quick') quickTap(); else confirmTap();
+  });
+  quickModeBtn.addEventListener('click', () => switchMode('quick'));
+  confirmModeBtn.addEventListener('click', () => switchMode('confirm'));
+  document.getElementById('resetBtn').addEventListener('click', resetMeasurement);
+  lowAlert.addEventListener('change', () => currentRR !== null && setDisplay(currentRR));
+  highAlert.addEventListener('change', () => currentRR !== null && setDisplay(currentRR));
+
+  function getHistory() {
+    try { return JSON.parse(localStorage.getItem('rrHistory') || '[]'); }
+    catch { return []; }
+  }
+  function saveHistory(items) {
+    localStorage.setItem('rrHistory', JSON.stringify(items.slice(0,20)));
+    renderHistory();
+  }
+  function renderHistory() {
+    const items = getHistory();
+    const el = document.getElementById('history');
+    if (!items.length) {
+      el.innerHTML = '<div class="status">まだ記録はありません</div>';
+      return;
+    }
+    el.innerHTML = items.map(x => `
+      <div class="historyItem">
+        <div><strong>${x.rr} 回/分</strong><br><small>${x.mode}</small></div>
+        <small>${x.time}</small>
+      </div>`).join('');
+  }
+  document.getElementById('saveBtn').addEventListener('click', () => {
+    if (currentRR == null) {
+      status.textContent = '先に呼吸数を測定してください';
+      return;
+    }
+    const items = getHistory();
+    items.unshift({
+      rr: currentRR,
+      mode: mode === 'quick' ? '簡易タップ' : '30秒測定',
+      time: new Date().toLocaleString('ja-JP')
+    });
+    saveHistory(items);
+    status.textContent = '結果を端末内に記録しました';
+  });
+  document.getElementById('clearBtn').addEventListener('click', () => {
+    localStorage.removeItem('rrHistory');
+    renderHistory();
+  });
+  document.getElementById('copyBtn').addEventListener('click', async () => {
+    const items = getHistory();
+    if (!items.length) return;
+    const txt = items.map(x => `${x.time}\t${x.rr}回/分\t${x.mode}`).join('\n');
+    try {
+      await navigator.clipboard.writeText(txt);
+      status.textContent = '履歴をコピーしました';
+    } catch {
+      status.textContent = 'このブラウザではコピーできませんでした';
+    }
+  });
+
+  // Space key also works on PCs
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space' && e.target.tagName !== 'INPUT') {
+      e.preventDefault();
+      tapBtn.click();
+    }
+  });
+
+  renderHistory();
+})();
+</script>
+</body>
+</html>
